@@ -1,8 +1,9 @@
 using System;
 using System.Collections.ObjectModel;
-using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -12,8 +13,11 @@ namespace SkyCopy
     public partial class MainWindow : Window
     {
         private string? _selectedFilePath;
+        private bool _isCopying;
+        private CancellationTokenSource? _hideProgressCts;
         private static readonly string[] VideoExtensions =
             { ".mp4", ".mov", ".avi", ".mkv", ".wmv", ".flv", ".m4v", ".mpg", ".mpeg", ".mts", ".m2ts", ".3gp" };
+        private const int MaxDirectoryDepth = 50;
 
         public MainWindow()
         {
@@ -33,6 +37,8 @@ namespace SkyCopy
             _selectedFilePath = null;
             SelectedFileText.Text = "(none)";
             DownloadButton.IsEnabled = false;
+            StatusText.Text = "";
+            CopyProgress.Visibility = Visibility.Collapsed;
 
             var removableDrives = DriveInfo.GetDrives()
                 .Where(d => d.IsReady && d.DriveType == DriveType.Removable)
@@ -60,14 +66,14 @@ namespace SkyCopy
                     Icon = "💾"
                 };
 
-                LoadChildren(root);
+                LoadChildren(root, 0);
                 FileTree.Items.Add(root);
             }
         }
 
-        private void LoadChildren(FileNode parent)
+        private void LoadChildren(FileNode parent, int depth)
         {
-            if (!parent.IsDirectory) return;
+            if (!parent.IsDirectory || depth > MaxDirectoryDepth) return;
 
             try
             {
@@ -85,7 +91,7 @@ namespace SkyCopy
                         IsDirectory = true,
                         Icon = "📁"
                     };
-                    LoadChildren(node);
+                    LoadChildren(node, depth + 1);
                     parent.Children.Add(node);
                 }
 
@@ -118,7 +124,7 @@ namespace SkyCopy
             {
                 _selectedFilePath = node.FullPath;
                 SelectedFileText.Text = node.FullPath;
-                DownloadButton.IsEnabled = true;
+                DownloadButton.IsEnabled = !_isCopying;
             }
             else
             {
@@ -126,10 +132,17 @@ namespace SkyCopy
                 SelectedFileText.Text = "(none)";
                 DownloadButton.IsEnabled = false;
             }
+            StatusText.Text = "";
+            CopyProgress.Visibility = Visibility.Collapsed;
         }
 
         private async void DownloadButton_Click(object sender, RoutedEventArgs e)
         {
+            if (_isCopying) return;
+
+            // Disable immediately to prevent double-click
+            DownloadButton.IsEnabled = false;
+
             // Validate inputs
             var date = DateField.Text.Trim();
             var jumpNumber = JumpNumberField.Text.Trim();
@@ -138,21 +151,33 @@ namespace SkyCopy
             if (string.IsNullOrEmpty(date))
             {
                 MessageBox.Show("Please enter a Date.", "Missing Field", MessageBoxButton.OK, MessageBoxImage.Warning);
+                DownloadButton.IsEnabled = true;
+                return;
+            }
+            if (!DateTime.TryParseExact(date, new[] { "MM-dd-yyyy", "M-d-yyyy", "MM-d-yyyy", "M-dd-yyyy" },
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            {
+                MessageBox.Show("Please enter a valid date in MM-dd-yyyy format.", "Invalid Date",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                DownloadButton.IsEnabled = true;
                 return;
             }
             if (string.IsNullOrEmpty(jumpNumber))
             {
                 MessageBox.Show("Please enter a Jump Number.", "Missing Field", MessageBoxButton.OK, MessageBoxImage.Warning);
+                DownloadButton.IsEnabled = true;
                 return;
             }
             if (string.IsNullOrEmpty(diver))
             {
                 MessageBox.Show("Please enter a Diver name.", "Missing Field", MessageBoxButton.OK, MessageBoxImage.Warning);
+                DownloadButton.IsEnabled = true;
                 return;
             }
             if (string.IsNullOrEmpty(_selectedFilePath) || !File.Exists(_selectedFilePath))
             {
                 MessageBox.Show("Please select a valid file.", "No File Selected", MessageBoxButton.OK, MessageBoxImage.Warning);
+                DownloadButton.IsEnabled = true;
                 return;
             }
 
@@ -160,6 +185,14 @@ namespace SkyCopy
             var safeDate = SanitizePath(date);
             var safeJump = "Jump" + SanitizePath(jumpNumber);
             var safeDiver = SanitizePath(diver);
+
+            if (string.IsNullOrWhiteSpace(safeDate) || string.IsNullOrWhiteSpace(SanitizePath(jumpNumber)) || string.IsNullOrWhiteSpace(safeDiver))
+            {
+                MessageBox.Show("One or more fields contain only invalid characters.\nPlease use letters, numbers, or common symbols.",
+                    "Invalid Input", MessageBoxButton.OK, MessageBoxImage.Warning);
+                DownloadButton.IsEnabled = true;
+                return;
+            }
 
             var ext = Path.GetExtension(_selectedFilePath);
             var desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
@@ -172,26 +205,39 @@ namespace SkyCopy
                 var result = MessageBox.Show(
                     $"File already exists:\n{destFile}\n\nOverwrite?",
                     "File Exists", MessageBoxButton.YesNo, MessageBoxImage.Question);
-                if (result != MessageBoxResult.Yes) return;
+                if (result != MessageBoxResult.Yes)
+                {
+                    DownloadButton.IsEnabled = true;
+                    return;
+                }
             }
 
             // Create directory structure
             Directory.CreateDirectory(destFolder);
 
+            // Cancel any pending progress bar hide
+            _hideProgressCts?.Cancel();
+            _hideProgressCts = new CancellationTokenSource();
+            var hideCts = _hideProgressCts;
+
             // Copy file with progress
-            DownloadButton.IsEnabled = false;
+            _isCopying = true;
             CopyProgress.Visibility = Visibility.Visible;
             CopyProgress.Value = 0;
             StatusText.Text = "Copying...";
 
+            var sourcePath = _selectedFilePath;
+            var copySucceeded = false;
+
             try
             {
-                var sourceInfo = new FileInfo(_selectedFilePath);
+                var sourceInfo = new FileInfo(sourcePath);
                 var totalBytes = sourceInfo.Length;
+                long lastUpdateBytes = 0;
 
                 await Task.Run(() =>
                 {
-                    using var sourceStream = new FileStream(_selectedFilePath, FileMode.Open, FileAccess.Read);
+                    using var sourceStream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read);
                     using var destStream = new FileStream(destFile, FileMode.Create, FileAccess.Write);
 
                     var buffer = new byte[1024 * 1024]; // 1 MB buffer
@@ -202,18 +248,39 @@ namespace SkyCopy
                     {
                         destStream.Write(buffer, 0, bytesRead);
                         copiedBytes += bytesRead;
-                        var progress = totalBytes > 0 ? (double)copiedBytes / totalBytes * 100 : 100;
 
-                        Dispatcher.Invoke(() =>
+                        // Throttle UI updates to every 4 MB
+                        if (copiedBytes - lastUpdateBytes >= 4 * 1024 * 1024 || copiedBytes == totalBytes)
                         {
-                            CopyProgress.Value = progress;
-                            StatusText.Text = $"Copying... {FormatSize(copiedBytes)} / {FormatSize(totalBytes)}";
-                        });
+                            lastUpdateBytes = copiedBytes;
+                            var progress = totalBytes > 0 ? (double)copiedBytes / totalBytes * 100 : 100;
+                            var copied = copiedBytes;
+                            var total = totalBytes;
+
+                            Dispatcher.InvokeAsync(() =>
+                            {
+                                CopyProgress.Value = progress;
+                                StatusText.Text = $"Copying... {FormatSize(copied)} / {FormatSize(total)}";
+                            });
+                        }
                     }
                 });
 
+                copySucceeded = true;
                 StatusText.Text = $"✅ Copied to {destFile}";
                 CopyProgress.Value = 100;
+            }
+            catch (FileNotFoundException)
+            {
+                MessageBox.Show("Source file not found. The SD card may have been removed.",
+                    "Copy Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                StatusText.Text = "❌ Copy failed — source file not found.";
+            }
+            catch (IOException ex)
+            {
+                MessageBox.Show($"I/O error during copy:\n{ex.Message}", "Copy Error",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                StatusText.Text = "❌ Copy failed — I/O error.";
             }
             catch (Exception ex)
             {
@@ -223,9 +290,22 @@ namespace SkyCopy
             }
             finally
             {
-                DownloadButton.IsEnabled = true;
-                await Task.Delay(3000);
-                CopyProgress.Visibility = Visibility.Collapsed;
+                // Delete incomplete file on failure
+                if (!copySucceeded && File.Exists(destFile))
+                {
+                    try { File.Delete(destFile); } catch { }
+                }
+
+                _isCopying = false;
+                DownloadButton.IsEnabled = _selectedFilePath != null;
+
+                // Hide progress bar after delay, cancellable if a new copy starts
+                try
+                {
+                    await Task.Delay(3000, hideCts.Token);
+                    CopyProgress.Visibility = Visibility.Collapsed;
+                }
+                catch (TaskCanceledException) { }
             }
         }
 

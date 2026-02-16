@@ -6,6 +6,7 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>SkyCopy</RootNamespace>
     <AssemblyName>SkyCopy</AssemblyName>
+    <Nullable>enable</Nullable>
   </PropertyGroup>
 
 </Project>
