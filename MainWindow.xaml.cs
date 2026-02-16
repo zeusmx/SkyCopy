@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace SkyCopy
 {
@@ -42,6 +43,7 @@ namespace SkyCopy
             DownloadButton.IsEnabled = false;
             StatusText.Text = "";
             CopyProgress.Visibility = Visibility.Collapsed;
+            PreviewPanel.Visibility = Visibility.Collapsed;
 
             var removableDrives = DriveInfo.GetDrives()
                 .Where(d => d.IsReady && d.DriveType == DriveType.Removable)
@@ -98,7 +100,7 @@ namespace SkyCopy
                     parent.Children.Add(node);
                 }
 
-                foreach (var file in dirInfo.GetFiles().OrderBy(f => f.Name))
+                foreach (var file in dirInfo.GetFiles().OrderByDescending(f => f.CreationTime))
                 {
                     if (file.Attributes.HasFlag(FileAttributes.Hidden) || file.Attributes.HasFlag(FileAttributes.System))
                         continue;
@@ -112,7 +114,9 @@ namespace SkyCopy
                         FullPath = file.FullName,
                         IsDirectory = false,
                         Icon = isVideo ? "🎬" : "📄",
-                        SizeText = SkyCopyHelpers.FormatSize(file.Length)
+                        SizeText = SkyCopyHelpers.FormatSize(file.Length),
+                        CreatedTime = file.CreationTime.ToString("g"),
+                        Thumbnail = isVideo ? ThumbnailExtractor.GetThumbnail(file.FullName, 48) : null
                     };
                     parent.Children.Add(node);
                 }
@@ -128,12 +132,27 @@ namespace SkyCopy
                 _selectedFilePath = node.FullPath;
                 SelectedFileText.Text = node.FullPath;
                 DownloadButton.IsEnabled = !_isCopying;
+
+                // Show preview for files with thumbnails
+                if (node.HasThumbnail)
+                {
+                    var largeThumbnail = ThumbnailExtractor.GetThumbnail(node.FullPath, 256);
+                    PreviewImage.Source = largeThumbnail ?? node.Thumbnail;
+                    PreviewFileName.Text = node.Name;
+                    PreviewFileInfo.Text = $"{node.SizeText}  •  {node.CreatedTime}";
+                    PreviewPanel.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    PreviewPanel.Visibility = Visibility.Collapsed;
+                }
             }
             else
             {
                 _selectedFilePath = null;
                 SelectedFileText.Text = "(none)";
                 DownloadButton.IsEnabled = false;
+                PreviewPanel.Visibility = Visibility.Collapsed;
             }
             StatusText.Text = "";
             CopyProgress.Visibility = Visibility.Collapsed;
@@ -344,6 +363,9 @@ namespace SkyCopy
         public bool IsDirectory { get; set; }
         public string Icon { get; set; } = "";
         public string SizeText { get; set; } = "";
+        public string CreatedTime { get; set; } = "";
+        public ImageSource? Thumbnail { get; set; }
+        public bool HasThumbnail => Thumbnail != null;
         public ObservableCollection<FileNode> Children { get; set; } = new();
     }
 }
