@@ -42,12 +42,13 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- Title bar -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
             <TextBlock Text="✈ SkyCopy" FontSize="22" FontWeight="Bold" Foreground="#2D6DA4"/>
-            <TextBlock Text=" — Skydive Video Organizer" FontSize="14" VerticalAlignment="Bottom" Margin="4,0,0,3" Foreground="#666"/>
+            <TextBlock Text=" — From Kapowsin to the World" FontSize="14" VerticalAlignment="Bottom" Margin="4,0,0,3" Foreground="#666"/>
         </StackPanel>
 
         <!-- Input fields -->
@@ -147,5 +148,10 @@
                     IsEnabled="False"
                     Height="40" MinWidth="140"/>
         </Grid>
+
+        <!-- Footer credit -->
+        <TextBlock Grid.Row="5" Text="by @gecaso based on @outcoldman original idea, credit to Denis" 
+                   HorizontalAlignment="Right" Margin="0,8,0,0"
+                   FontSize="11" Foreground="#999"/>
     </Grid>
 </Window>
