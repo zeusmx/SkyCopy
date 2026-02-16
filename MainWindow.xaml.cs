@@ -35,6 +35,33 @@ namespace SkyCopy
             ScanForSdCards();
         }
 
+        private void HelpButton_Click(object sender, RoutedEventArgs e)
+        {
+            MessageBox.Show(
+                "✈ SkyCopy — How to Use\n" +
+                "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n" +
+                "1. Insert an SD card — SkyCopy will auto-detect it and show the files.\n" +
+                "   Click ⟳ Refresh if you insert a card while the app is running.\n\n" +
+                "2. Fill in the fields:\n" +
+                "   • Date — Pre-filled with today's date (MM-dd-yyyy)\n" +
+                "   • Jump Number — The jump number for the load\n" +
+                "   • Diver — Type a name or pick from saved presets\n\n" +
+                "3. Click a video file to select it. Videos show thumbnail previews\n" +
+                "   and are sorted newest-first.\n\n" +
+                "4. Click 📥 Download to copy the video to your Desktop:\n" +
+                "   Desktop / <Date> / Jump<Number> / <Diver>.<ext>\n\n" +
+                "Tips:\n" +
+                "• Fields persist while the app runs — swap SD cards and just\n" +
+                "  change the Diver name to quickly copy each person's video.\n" +
+                "• Diver names are saved automatically and appear in the\n" +
+                "  dropdown next time. Use ✕ to remove a name.\n" +
+                "• Original files on the SD card are never modified or deleted.\n" +
+                "• If a file already exists, you'll be asked before overwriting.",
+                "SkyCopy Help",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+
         private void ScanForSdCards()
         {
             FileTree.Items.Clear();

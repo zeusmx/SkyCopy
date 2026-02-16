@@ -47,10 +47,19 @@
         </Grid.RowDefinitions>
 
         <!-- Title bar -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
-            <TextBlock Text="✈ SkyCopy" FontSize="22" FontWeight="Bold" Foreground="#2D6DA4"/>
-            <TextBlock Text=" — From Kapowsin to the World" FontSize="14" VerticalAlignment="Bottom" Margin="4,0,0,3" Foreground="#666"/>
-        </StackPanel>
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="✈ SkyCopy" FontSize="22" FontWeight="Bold" Foreground="#2D6DA4"/>
+                <TextBlock Text=" — From Kapowsin to the World" FontSize="14" VerticalAlignment="Bottom" Margin="4,0,0,3" Foreground="#666"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="❓ Help" VerticalAlignment="Center"
+                    FontSize="12" Padding="10,4" Background="#E0E0E0" BorderThickness="0" Cursor="Hand"
+                    Click="HelpButton_Click" ToolTip="How to use SkyCopy"/>
+        </Grid>
 
         <!-- Input fields -->
         <Grid Grid.Row="1" Margin="0,0,0,12">
