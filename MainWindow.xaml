@@ -9,6 +9,7 @@
         Background="#F0F0F0">
 
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <Style x:Key="HeaderLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -97,19 +98,56 @@
         <!-- File browser -->
         <Border Grid.Row="2" BorderBrush="#CCC" BorderThickness="1" CornerRadius="4" Background="White">
             <Grid>
-                <TreeView x:Name="FileTree" BorderThickness="0" FontSize="13"
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TreeView x:Name="FileTree" Grid.Column="0" BorderThickness="0" FontSize="13"
                           SelectedItemChanged="FileTree_SelectedItemChanged">
                     <TreeView.ItemTemplate>
                         <HierarchicalDataTemplate ItemsSource="{Binding Children}">
                             <StackPanel Orientation="Horizontal" Margin="2">
-                                <TextBlock Text="{Binding Icon}" Margin="0,0,6,0" FontSize="14"/>
-                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding SizeText}" Foreground="#999" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                <Image Source="{Binding Thumbnail}" Width="32" Height="32" Margin="0,0,6,0"
+                                       Visibility="{Binding HasThumbnail, Converter={StaticResource BoolToVis}}"
+                                       Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <TextBlock Text="{Binding Icon}" Margin="0,0,6,0" FontSize="14" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasThumbnail}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding SizeText}" Foreground="#999" FontSize="11"/>
+                                        <TextBlock Text="{Binding CreatedTime}" Foreground="#BBB" FontSize="11" Margin="8,0,0,0"/>
+                                    </StackPanel>
+                                </StackPanel>
                             </StackPanel>
                         </HierarchicalDataTemplate>
                     </TreeView.ItemTemplate>
                 </TreeView>
-                <TextBlock x:Name="NoSdCardMessage" 
+
+                <!-- Thumbnail preview panel -->
+                <Border x:Name="PreviewPanel" Grid.Column="1" Width="180" BorderBrush="#DDD" BorderThickness="1,0,0,0"
+                        Background="#FAFAFA" Visibility="Collapsed">
+                    <StackPanel Margin="8" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Image x:Name="PreviewImage" Width="160" Height="120" Stretch="Uniform"
+                               RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,0,8"/>
+                        <TextBlock x:Name="PreviewFileName" TextWrapping="Wrap" FontSize="11"
+                                   Foreground="#555" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="PreviewFileInfo" FontSize="10" Foreground="#999"
+                                   HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock x:Name="NoSdCardMessage" Grid.ColumnSpan="2"
                            Text="No SD card detected. Please insert an SD card and click Refresh."
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            FontSize="14" Foreground="#999"
