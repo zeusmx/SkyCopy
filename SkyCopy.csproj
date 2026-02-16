@@ -7,11 +7,16 @@
     <RootNamespace>SkyCopy</RootNamespace>
     <AssemblyName>SkyCopy</AssemblyName>
     <Nullable>enable</Nullable>
+    <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Remove="SkyCopy.Tests\**" />
     <None Remove="SkyCopy.Tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="app.ico" />
   </ItemGroup>
 
 </Project>
