@@ -19,6 +19,13 @@
             <Setter Property="Height" Value="32"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
+        <Style x:Key="ComboFieldBox" TargetType="ComboBox">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="IsEditable" Value="True"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
         <Style x:Key="ActionButton" TargetType="Button">
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="Bold"/>
@@ -66,7 +73,18 @@
 
             <StackPanel Grid.Column="4">
                 <TextBlock Text="Diver" Style="{StaticResource HeaderLabel}"/>
-                <TextBox x:Name="DiverField" Style="{StaticResource FieldBox}"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="DiverField" Grid.Column="0" Style="{StaticResource ComboFieldBox}"/>
+                    <Button x:Name="RemoveDiverButton" Grid.Column="1" Content="✕" 
+                            Width="24" Height="24" Margin="4,0,0,0"
+                            FontSize="12" Padding="0" VerticalAlignment="Center"
+                            ToolTip="Remove selected diver from presets"
+                            Click="RemoveDiverButton_Click" Background="#E0E0E0" BorderThickness="0" Cursor="Hand"/>
+                </Grid>
             </StackPanel>
 
             <Button Grid.Column="6" Content="⟳ Refresh" VerticalAlignment="Bottom" 

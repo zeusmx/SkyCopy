@@ -9,4 +9,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Compile Remove="SkyCopy.Tests\**" />
+    <None Remove="SkyCopy.Tests\**" />
+  </ItemGroup>
+
 </Project>

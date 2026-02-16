@@ -1,6 +1,5 @@
 using System;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -15,14 +14,18 @@ namespace SkyCopy
         private string? _selectedFilePath;
         private bool _isCopying;
         private CancellationTokenSource? _hideProgressCts;
-        private static readonly string[] VideoExtensions =
-            { ".mp4", ".mov", ".avi", ".mkv", ".wmv", ".flv", ".m4v", ".mpg", ".mpeg", ".mts", ".m2ts", ".3gp" };
+        private readonly ObservableCollection<string> _diverPresets = new();
+        private static readonly string DiverPresetsPath = Path.Combine(
+            AppContext.BaseDirectory, "divers.json");
         private const int MaxDirectoryDepth = 50;
 
         public MainWindow()
         {
             InitializeComponent();
             DateField.Text = DateTime.Now.ToString("MM-dd-yyyy");
+            foreach (var name in SkyCopyHelpers.LoadDiverPresetsFromFile(DiverPresetsPath))
+                _diverPresets.Add(name);
+            DiverField.ItemsSource = _diverPresets;
             Loaded += (_, _) => ScanForSdCards();
         }
 
@@ -101,7 +104,7 @@ namespace SkyCopy
                         continue;
 
                     var ext = file.Extension.ToLowerInvariant();
-                    var isVideo = VideoExtensions.Contains(ext);
+                    var isVideo = SkyCopyHelpers.VideoExtensions.Contains(ext);
 
                     var node = new FileNode
                     {
@@ -109,7 +112,7 @@ namespace SkyCopy
                         FullPath = file.FullName,
                         IsDirectory = false,
                         Icon = isVideo ? "🎬" : "📄",
-                        SizeText = FormatSize(file.Length)
+                        SizeText = SkyCopyHelpers.FormatSize(file.Length)
                     };
                     parent.Children.Add(node);
                 }
@@ -154,8 +157,7 @@ namespace SkyCopy
                 DownloadButton.IsEnabled = true;
                 return;
             }
-            if (!DateTime.TryParseExact(date, new[] { "MM-dd-yyyy", "M-d-yyyy", "MM-d-yyyy", "M-dd-yyyy" },
-                    CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            if (!SkyCopyHelpers.IsValidDate(date))
             {
                 MessageBox.Show("Please enter a valid date in MM-dd-yyyy format.", "Invalid Date",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -182,11 +184,11 @@ namespace SkyCopy
             }
 
             // Sanitize folder/file names
-            var safeDate = SanitizePath(date);
-            var safeJump = "Jump" + SanitizePath(jumpNumber);
-            var safeDiver = SanitizePath(diver);
+            var safeDate = SkyCopyHelpers.SanitizePath(date);
+            var safeJump = "Jump" + SkyCopyHelpers.SanitizePath(jumpNumber);
+            var safeDiver = SkyCopyHelpers.SanitizePath(diver);
 
-            if (string.IsNullOrWhiteSpace(safeDate) || string.IsNullOrWhiteSpace(SanitizePath(jumpNumber)) || string.IsNullOrWhiteSpace(safeDiver))
+            if (!SkyCopyHelpers.ValidateSanitizedFields(date, jumpNumber, diver))
             {
                 MessageBox.Show("One or more fields contain only invalid characters.\nPlease use letters, numbers, or common symbols.",
                     "Invalid Input", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -260,7 +262,7 @@ namespace SkyCopy
                             Dispatcher.InvokeAsync(() =>
                             {
                                 CopyProgress.Value = progress;
-                                StatusText.Text = $"Copying... {FormatSize(copied)} / {FormatSize(total)}";
+                                StatusText.Text = $"Copying... {SkyCopyHelpers.FormatSize(copied)} / {SkyCopyHelpers.FormatSize(total)}";
                             });
                         }
                     }
@@ -269,6 +271,8 @@ namespace SkyCopy
                 copySucceeded = true;
                 StatusText.Text = $"✅ Copied to {destFile}";
                 CopyProgress.Value = 100;
+                SkyCopyHelpers.TryAddDiverPreset(_diverPresets, diver);
+                SkyCopyHelpers.SaveDiverPresetsToFile(DiverPresetsPath, _diverPresets);
             }
             catch (FileNotFoundException)
             {
@@ -309,18 +313,27 @@ namespace SkyCopy
             }
         }
 
-        private static string SanitizePath(string input)
+        private void RemoveDiverButton_Click(object sender, RoutedEventArgs e)
         {
-            var invalid = Path.GetInvalidFileNameChars();
-            return new string(input.Where(c => !invalid.Contains(c)).ToArray());
-        }
+            var current = DiverField.Text?.Trim();
+            if (string.IsNullOrEmpty(current)) return;
 
-        private static string FormatSize(long bytes)
-        {
-            if (bytes < 1024) return $"{bytes} B";
-            if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
-            if (bytes < 1024L * 1024 * 1024) return $"{bytes / (1024.0 * 1024):F1} MB";
-            return $"{bytes / (1024.0 * 1024 * 1024):F2} GB";
+            var match = _diverPresets.FirstOrDefault(n => n.Equals(current, StringComparison.OrdinalIgnoreCase));
+            if (match == null)
+            {
+                MessageBox.Show($"\"{current}\" is not in the presets list.", "Not Found",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var result = MessageBox.Show($"Remove \"{match}\" from diver presets?",
+                "Remove Diver", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (result == MessageBoxResult.Yes)
+            {
+                SkyCopyHelpers.TryRemoveDiverPreset(_diverPresets, current);
+                SkyCopyHelpers.SaveDiverPresetsToFile(DiverPresetsPath, _diverPresets);
+                DiverField.Text = "";
+            }
         }
     }
 
