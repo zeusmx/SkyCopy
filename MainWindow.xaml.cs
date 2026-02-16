@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -15,6 +16,9 @@ namespace SkyCopy
         private string? _selectedFilePath;
         private bool _isCopying;
         private CancellationTokenSource? _hideProgressCts;
+        private readonly ObservableCollection<string> _diverPresets = new();
+        private static readonly string DiverPresetsPath = Path.Combine(
+            AppContext.BaseDirectory, "divers.json");
         private static readonly string[] VideoExtensions =
             { ".mp4", ".mov", ".avi", ".mkv", ".wmv", ".flv", ".m4v", ".mpg", ".mpeg", ".mts", ".m2ts", ".3gp" };
         private const int MaxDirectoryDepth = 50;
@@ -23,6 +27,8 @@ namespace SkyCopy
         {
             InitializeComponent();
             DateField.Text = DateTime.Now.ToString("MM-dd-yyyy");
+            LoadDiverPresets();
+            DiverField.ItemsSource = _diverPresets;
             Loaded += (_, _) => ScanForSdCards();
         }
 
@@ -269,6 +275,7 @@ namespace SkyCopy
                 copySucceeded = true;
                 StatusText.Text = $"✅ Copied to {destFile}";
                 CopyProgress.Value = 100;
+                AddDiverPreset(diver);
             }
             catch (FileNotFoundException)
             {
@@ -306,6 +313,76 @@ namespace SkyCopy
                     CopyProgress.Visibility = Visibility.Collapsed;
                 }
                 catch (TaskCanceledException) { }
+            }
+        }
+
+        private void LoadDiverPresets()
+        {
+            try
+            {
+                if (File.Exists(DiverPresetsPath))
+                {
+                    var json = File.ReadAllText(DiverPresetsPath);
+                    var names = JsonSerializer.Deserialize<string[]>(json);
+                    if (names != null)
+                    {
+                        foreach (var name in names.OrderBy(n => n))
+                            _diverPresets.Add(name);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void SaveDiverPresets()
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(_diverPresets.OrderBy(n => n).ToArray());
+                File.WriteAllText(DiverPresetsPath, json);
+            }
+            catch { }
+        }
+
+        private void AddDiverPreset(string name)
+        {
+            var trimmed = name.Trim();
+            if (string.IsNullOrEmpty(trimmed)) return;
+            if (_diverPresets.Any(n => n.Equals(trimmed, StringComparison.OrdinalIgnoreCase))) return;
+
+            _diverPresets.Add(trimmed);
+            SortDiverPresets();
+            SaveDiverPresets();
+        }
+
+        private void SortDiverPresets()
+        {
+            var sorted = _diverPresets.OrderBy(n => n).ToList();
+            _diverPresets.Clear();
+            foreach (var name in sorted)
+                _diverPresets.Add(name);
+        }
+
+        private void RemoveDiverButton_Click(object sender, RoutedEventArgs e)
+        {
+            var current = DiverField.Text?.Trim();
+            if (string.IsNullOrEmpty(current)) return;
+
+            var match = _diverPresets.FirstOrDefault(n => n.Equals(current, StringComparison.OrdinalIgnoreCase));
+            if (match == null)
+            {
+                MessageBox.Show($"\"{current}\" is not in the presets list.", "Not Found",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var result = MessageBox.Show($"Remove \"{match}\" from diver presets?",
+                "Remove Diver", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (result == MessageBoxResult.Yes)
+            {
+                _diverPresets.Remove(match);
+                SaveDiverPresets();
+                DiverField.Text = "";
             }
         }
 
